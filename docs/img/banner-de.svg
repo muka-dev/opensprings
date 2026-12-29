@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="OpenSprings. Deine Leute. Deine Quelle.">
+  <defs>
+    <linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B2F45"/><stop offset="0.55" stop-color="#0F5F7E"/><stop offset="1" stop-color="#12779A"/></linearGradient>
+    <radialGradient id="s" cx="0.84" cy="1.08" r="0.62"><stop offset="0" stop-color="#F2994A" stop-opacity="0.6"/><stop offset="1" stop-color="#F2994A" stop-opacity="0"/></radialGradient>
+    <clipPath id="c"><rect width="1280" height="420" rx="28"/></clipPath>
+  </defs>
+  <style>
+    .r{transform-box:fill-box;transform-origin:center;animation:r 6s linear infinite;opacity:0}
+    .r2{animation-delay:1.5s}.r3{animation-delay:3s}.r4{animation-delay:4.5s}
+    @keyframes r{0%{transform:scale(.15);opacity:0}12%{opacity:.34}100%{transform:scale(1);opacity:0}}
+    .d{animation:d 6s cubic-bezier(.5,0,.9,.4) infinite}
+    @keyframes d{0%,8%{transform:translateY(-150px);opacity:0}14%{opacity:.9}34%{transform:translateY(0);opacity:.9}36%,100%{transform:translateY(0);opacity:0}}
+    .g{animation:g 7s ease-in-out infinite alternate}
+    @keyframes g{from{opacity:.75}to{opacity:1}}
+    @media (prefers-reduced-motion:reduce){.r,.d,.g{animation:none}.r{opacity:.16}.d{opacity:0}}
+    text{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;fill:#fff}
+  </style>
+  <g clip-path="url(#c)">
+    <rect width="1280" height="420" fill="url(#w)"/>
+    <rect class="g" width="1280" height="420" fill="url(#s)"/>
+    <g fill="none" stroke="#fff" stroke-width="2.5">
+      <ellipse class="r" cx="1030" cy="342" rx="470" ry="104"/>
+      <ellipse class="r r2" cx="1030" cy="342" rx="470" ry="104"/>
+      <ellipse class="r r3" cx="1030" cy="342" rx="470" ry="104"/>
+      <ellipse class="r r4" cx="1030" cy="342" rx="470" ry="104"/>
+    </g>
+    <path class="d" fill="#fff" d="M1030 302s-9 12-9 19a9 9 0 0 0 18 0c0-7-9-19-9-19z"/>
+    <g transform="translate(92 108.0) scale(1.9)">
+      <circle cx="54" cy="54" r="54" fill="#fff" fill-opacity="0.1"/>
+      <path fill="#fff" d="M54 30s-11 14-11 22a11 11 0 0 0 22 0c0-8-11-22-11-22z"/>
+      <path fill="none" stroke="#F2994A" stroke-width="5" stroke-linecap="round" d="M36 62a19 14 0 0 0 36 0"/>
+    </g>
+    <text x="340" y="202.0" font-size="92" font-weight="700" letter-spacing="-2">OpenSprings</text>
+    <text x="344" y="262.0" font-size="44" fill-opacity="0.95">Deine Leute. Deine Quelle.</text>
+    <text x="344" y="308.0" font-size="25" fill-opacity="0.72">Ein kleiner Raum zum Reden. Zusätzlich zum Profil, nicht stattdessen.</text>
+  </g>
+</svg>
