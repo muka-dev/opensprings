@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nur in der Debug-Fassung: unverschlüsseltes HTTP erlauben, damit der lokale Testbrunnen (http://10.0.2.2:8008) erreichbar ist. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>
