@@ -1,0 +1,10 @@
+<resources>
+    <!-- Farben für Widget und Fensterhintergrund. Ab Android 12 (v31) kommen sie vom System. -->
+    <color name="widget_surface">#101416</color>
+    <color name="widget_row">#272B2D</color>
+    <color name="widget_on_surface">#E0E3E5</color>
+    <color name="widget_on_surface_variant">#C0C8CC</color>
+    <color name="widget_accent">#8ACFEA</color>
+    <color name="widget_accent_container">#004D65</color>
+    <color name="widget_on_accent">#C2E8F7</color>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <!-- Fensterhintergrund vor dem ersten Bild: hell oder dunkel wie das System. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/widget_surface</item>
+    </style>
+</resources>

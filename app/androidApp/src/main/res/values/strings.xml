@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">OpenSprings</string>
+    <string name="widget_empty">Keine neuen Nachrichten.</string>
+    <string name="widget_description">Die neuesten Nachrichten untereinander, mit Ruhe bis morgen. Größer ziehen zeigt mehr.</string>
+</resources>
