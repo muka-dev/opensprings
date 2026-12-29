@@ -16,7 +16,9 @@ Stand 2026-12-29, Fassung 0.5.0: Logik, Bildschirme (hell und dunkel) und Widget
 2. Warten, bis unten „Gradle sync finished“ steht. Fragt Studio nach fehlenden SDK-Teilen (Plattform 36), mit „Install“ bestätigen.
 3. Oben ein Gerät wählen (Emulator oder Handy mit USB-Debugging) und auf den grünen Pfeil drücken.
 
-Ohne Studio, im Ordner `app`:
+Ohne Studio, im Ordner `app`. Gradle braucht dafür Java 21. Mit Java 25 bricht der Bau ab, die Meldung nennt dann nur die Versionsnummer (etwa „25.0.4“). Java 21 gibt es als Temurin (`winget install EclipseAdoptium.Temurin.21.JDK`); das JDK von Android Studio unter `C:\Program Files\Android\Android Studio\jbr` geht auch. Sind mehrere Java-Versionen installiert, den Pfad beim Aufruf mitgeben: `-Dorg.gradle.java.home="C:\Pfad\zum\jdk-21"`.
+
+Gradle muss außerdem das Android-SDK finden. Android Studio legt dafür beim ersten Öffnen die Datei `local.properties` an. Ohne Studio von Hand, mit Schrägstrichen nach vorn: `sdk.dir=C:/Users/NAME/AppData/Local/Android/Sdk`. Die Datei wird nicht eingecheckt.
 
 ```powershell
 .\gradlew.bat :androidApp:assembleDebug
