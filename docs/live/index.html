@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live-Raum</title>
+<style>
+:root{--grund:#FFF8EC;--nacht:#23255A;--wasser:#1387AD;--hell:#DFF3FA;--licht:#F2994A;--linie:#E9DFCC;--leise:#6A6C8C}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--grund);color:#2A2B4A;font:16px/1.45 system-ui,"Segoe UI",sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:460px;height:100%;display:flex;flex-direction:column}
+header{background:var(--nacht);color:#fff;padding:12px 16px;font-weight:700}
+header small{display:block;font-weight:500;color:#BFC3F0;font-size:13px}
+#join{padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+#join h1{font-size:20px;margin:0;color:var(--nacht)}
+input[type=text]{font:inherit;font-weight:600;padding:11px 14px;border-radius:12px;border:1.5px solid var(--linie);width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid var(--licht);outline-offset:2px}
+.schalter{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1.5px solid var(--linie);border-radius:12px;padding:12px;font-size:14px}
+.schalter input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--wasser);flex:none}
+button{font:inherit;font-weight:800;color:#fff;background:var(--wasser);border:0;border-radius:999px;padding:12px 18px;cursor:pointer}
+#room{flex:1;display:none;flex-direction:column;min-height:0}
+#log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.m{background:#fff;border-radius:12px 12px 12px 4px;padding:6px 11px;align-self:flex-start;max-width:88%;box-shadow:0 1px 0 var(--linie);overflow-wrap:anywhere}
+.m b{color:var(--wasser)}
+.m.ich{align-self:flex-end;background:var(--hell);border-radius:12px 12px 4px 12px}
+#status{padding:6px 16px;font-size:13px;font-weight:700;color:var(--wasser)}
+#status.server{color:#B4531A}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);background:#fff}
+</style>
+</head>
+<body>
+<main>
+  <header><span id="titel">Live-Raum</span><small id="kopf">Verbindung wird aufgebaut</small></header>
+  <div id="join">
+    <h1>Wie sollen wir dich nennen?</h1>
+    <input id="name" type="text" maxlength="24" placeholder="Spitzname" autocomplete="off">
+    <label class="schalter" for="carry"><input id="carry" type="checkbox"><span><b>Mittragen</b><br>Dein Gerät reicht Nachrichten an bis zu drei andere weiter. Die sehen dabei deine IP-Adresse.</span></label>
+    <button id="go" type="button">Rein in den Raum</button>
+  </div>
+  <div id="room">
+    <div id="log" aria-live="polite"></div>
+    <div id="status" class="server">Vom Server versorgt</div>
+    <form id="f"><input id="text" type="text" maxlength="300" placeholder="Nachricht schreiben" autocomplete="off"><button>Senden</button></form>
+  </div>
+</main>
+<script src="config.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+  const CFG = Object.assign({ name: 'Live-Raum', server: '', stun: '', mittragen: true, farben: {} }, window.LIVE_RAUM || {});
+  const API = (q.get('server') || CFG.server || '').replace(/\/$/, '');          // leer = dieselbe Adresse wie die Seite
+  const ICE = { iceServers: CFG.stun && q.get('stun') !== '0' ? [{ urls: 'stun:' + CFG.stun }] : [] };
+  const K = q.get('k') ? '&k=' + encodeURIComponent(q.get('k')) : '';
+  const DEV = { mobile: /Mobi|Android|iPhone|iPad/.test(navigator.userAgent), net: (navigator.connection && (navigator.connection.type || navigator.connection.effectiveType)) || '' };
+  let hidden = 0, prevTop = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hidden++; });
+  for (const [k, v] of Object.entries(CFG.farben)) document.documentElement.style.setProperty('--' + k, v);
+  document.title = CFG.name; $('titel').textContent = CFG.name;
+  const S = window.__s = { id: null, fed: 'server', got: 0, via: { server: 0, peer: 0, pull: 0 }, lat: [], bad: 0, kids: 0, first: 0 };
+  let ws, me = '', key = null, top = 0, carry = false, up = null;   // up: Verbindung zum Geber
+  const seen = new Set(), kids = new Map();
+
+  $('carry').checked = q.has('carry') ? q.get('carry') === '1' : !!CFG.mittragen;
+  if (q.get('name')) $('name').value = q.get('name');
+  $('go').addEventListener('click', enter);
+  $('name').addEventListener('keydown', e => { if (e.key === 'Enter') enter(); });
+  if (q.get('auto')) enter();
+
+  async function enter(){
+    carry = $('carry').checked;
+    let r;
+    try { r = await fetch(API + '/token?name=' + encodeURIComponent($('name').value || 'gast') + K); }
+    catch (e) { $('kopf').textContent = 'Der Server antwortet nicht. Schläft er, dauert der Start etwa eine Minute.'; return; }
+    if (!r.ok) { $('kopf').textContent = await r.text(); return; }
+    const j = await r.json(), base = API || location.origin;
+    ws = new WebSocket(base.replace(/^http/, 'ws') + '/ws?token=' + j.token);
+    ws.onmessage = e => onServer(JSON.parse(e.data));
+    ws.onclose = () => { $('kopf').textContent = 'Verbindung zum Server getrennt'; };
+    $('join').style.display = 'none'; $('room').style.display = 'flex'; $('text').focus();
+  }
+  const tell = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+
+  async function onServer(m){
+    if (m.t === 'welcome'){
+      S.id = m.id; me = m.name; top = prevTop = S.first = m.seq;
+      try { key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(m.pub), c => c.charCodeAt(0)), { name: 'Ed25519' }, false, ['verify']); } catch (e) { key = null; }
+      $('kopf').textContent = m.online + ' im Raum, du bist ' + me;
+      tell({ t: 'hello', carry, dev: DEV });
+      setInterval(() => { check(prevTop); prevTop = top; }, 2000);   // was vor zwei Sekunden schon unterwegs war, muss jetzt da sein
+      setInterval(() => tell({ t: 'report', got: S.got, first: S.first, top, peer: S.via.peer, pull: S.via.pull, hidden }), 5000);
+    }
+    else if (m.t === 'msg') take(m, S.fed === 'mesh' ? 'pull' : 'server');
+    else if (m.t === 'takt'){ if (m.seq > top) top = m.seq; }
+    else if (m.t === 'attach') attach(m.parent);
+    else if (m.t === 'sig') signal(m.from, m.data);
+  }
+  function check(upto){        // fehlt etwas, das der Takt angekündigt hat? Dann beim Server nachholen.
+    const miss = [];
+    for (let s = S.first + 1; s <= upto && miss.length < 200; s++) if (!seen.has(s)) miss.push(s);
+    if (miss.length) tell({ t: 'need', seqs: miss });
+  }
+
+  async function take(m, via){
+    if (seen.has(m.seq)) return;
+    seen.add(m.seq);                     // sofort merken, damit doppelte Zustellung nicht doppelt zählt
+    if (key){
+      const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, Uint8Array.from(atob(m.sig), c => c.charCodeAt(0)), new TextEncoder().encode(m.seq + '|' + m.from + '|' + m.ts + '|' + m.text));
+      if (!ok){ S.bad++; seen.delete(m.seq); return; }
+    }
+    if (m.seq > top) top = m.seq;
+    S.got++; S.via[via]++; S.lat.push([via, Date.now() - m.ts]);
+    const s = JSON.stringify(m);
+    for (const ch of kids.values()) if (ch.readyState === 'open') ch.send(s);
+    const d = document.createElement('div'); d.className = 'm' + (m.from === me ? ' ich' : '');
+    if (m.from !== me){ const b = document.createElement('b'); b.textContent = m.from + ' '; d.appendChild(b); }
+    d.appendChild(document.createTextNode(m.text));
+    const log = $('log'); log.appendChild(d); while (log.children.length > 200) log.firstChild.remove(); log.scrollTop = log.scrollHeight;
+  }
+
+  function status(){
+    S.kids = [...kids.values()].filter(c => c.readyState === 'open').length;
+    const st = $('status'); st.className = S.fed === 'mesh' ? '' : 'server';
+    st.textContent = (S.fed === 'mesh' ? 'Vom Chat getragen' : 'Vom Server versorgt') + (S.kids ? ' · du trägst für ' + S.kids + ' mit' : '');
+  }
+
+  // Ich hänge mich an einen Geber
+  function attach(parent){
+    if (up) { try { up.pc.close(); } catch (e) {} }
+    const pc = new RTCPeerConnection(ICE), ch = pc.createDataChannel('kaskade'), mine = up = { pc, parent, open: false };
+    const fail = () => { if (up !== mine) return; if (mine.open){ S.fed = 'server'; tell({ t: 'lost' }); } else tell({ t: 'up', ok: false }); up = null; try { pc.close(); } catch (e) {} status(); };
+    const timer = setTimeout(() => { if (!mine.open) fail(); }, 7000);
+    pc.onicecandidate = e => e.candidate && tell({ t: 'sig', to: parent, data: { ice: e.candidate } });
+    ch.onopen = async () => { clearTimeout(timer); mine.open = true; S.fed = 'mesh'; tell({ t: 'up', ok: true, pair: await pairType(pc) }); status(); };
+    ch.onmessage = e => take(JSON.parse(e.data), 'peer');
+    ch.onclose = fail;
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') fail(); };
+    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => tell({ t: 'sig', to: parent, data: { sdp: pc.localDescription } }));
+  }
+  async function pairType(pc){   // welche Art Verbindung ist es geworden?
+    try { const st = await pc.getStats(); let r = '';
+      st.forEach(x => { if (x.type === 'candidate-pair' && x.state === 'succeeded' && (x.nominated || x.selected)){ const l = st.get(x.localCandidateId), m = st.get(x.remoteCandidateId); if (l && m) r = l.candidateType + '/' + m.candidateType; } });
+      return r; } catch (e) { return ''; }
+  }
+  // Vermittlung in beide Richtungen
+  const down = new Map();   // Verbindungen zu Abnehmern
+  async function signal(from, data){
+    if (up && up.parent === from){
+      if (data.sdp) await up.pc.setRemoteDescription(data.sdp);
+      else if (data.ice) up.pc.addIceCandidate(data.ice).catch(() => {});
+      return;
+    }
+    if (!carry) return;
+    let pc = down.get(from);
+    if (data.sdp && data.sdp.type === 'offer'){
+      if (pc) pc.close();
+      pc = new RTCPeerConnection(ICE); down.set(from, pc);
+      pc.onicecandidate = e => e.candidate && tell({ t: 'sig', to: from, data: { ice: e.candidate } });
+      pc.ondatachannel = e => { const ch = e.channel; kids.set(from, ch); ch.onopen = status; ch.onclose = () => { if (kids.get(from) === ch) kids.delete(from); status(); }; status(); };
+      pc.onconnectionstatechange = () => { if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)){ if (down.get(from) === pc) down.delete(from); const ch = kids.get(from); if (ch) ch.close(); } };
+      await pc.setRemoteDescription(data.sdp);
+      await pc.setLocalDescription(await pc.createAnswer());
+      tell({ t: 'sig', to: from, data: { sdp: pc.localDescription } });
+    } else if (pc && data.ice) pc.addIceCandidate(data.ice).catch(() => {});
+  }
+
+  window.__say = text => tell({ t: 'say', text });
+  $('f').addEventListener('submit', e => { e.preventDefault(); const t = $('text'); if (t.value.trim()) window.__say(t.value); t.value = ''; });
+})();
+</script>
+</body>
+</html>

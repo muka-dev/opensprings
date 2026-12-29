@@ -1,0 +1,9 @@
+{
+  "name": "live-raum-probe",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Probe: Live-Raum Kaskade mit echten Browsern",
+  "license": "AGPL-3.0-or-later",
+  "scripts": { "start": "node server.js", "probe": "node probe.js" },
+  "dependencies": { "ws": "8.18.0" }
+}
