@@ -1,0 +1,15 @@
+# Blueprint for the live room server (see live/README.md). Free plan: sleeps after 15 minutes without traffic.
+services:
+  - type: web
+    name: opensprings-live
+    runtime: node
+    plan: free
+    rootDir: live
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: ROOM_KEY        # room code that goes into the invite link; leave empty for an open room
+        sync: false
+      - key: ALLOWED_ORIGIN  # where your page lives, e.g. https://yourname.github.io; leave empty to allow any
+        sync: false
