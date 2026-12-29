@@ -26,7 +26,7 @@ Ein Brunnen ist ein gewöhnlicher Matrix-Server. Wer schon eine Matrix-App hat, 
 
 ## Gut zu wissen
 
-**Die kleine Dauermitteilung.** Solange du angemeldet bist, steht oben „Verbunden mit dem Brunnen“. Die App hält ihre Verbindung selbst, damit nichts über Google läuft. Das kostet etwas Akku. Nach einem Neustart des Handys kommen Mitteilungen erst wieder, wenn du die App einmal geöffnet hast.
+**Die kleine Dauermitteilung.** Solange du angemeldet bist, steht oben „Verbunden mit dem Brunnen“. Die App hält ihre Verbindung selbst, damit nichts über Google läuft. Das kostet etwas Akku.
 
 **Ruhe bis morgen.** Der Schalter im Widget stellt das Klingeln bis sieben Uhr früh ab. Nachrichten kommen weiter an.
 
@@ -35,6 +35,8 @@ Ein Brunnen ist ein gewöhnlicher Matrix-Server. Wer schon eine Matrix-App hat, 
 **Abmelden vergisst.** Beim Abmelden löscht die App ihre Schlüssel. Ältere Nachrichten sind danach auf diesem Gerät nicht mehr lesbar, neue schon. Eine Schlüsselsicherung gibt es noch nicht.
 
 **„Nicht lesbar“** steht bei Nachrichten, die geschrieben wurden, bevor du dich auf diesem Gerät angemeldet hast. Das ist kein Fehler, sondern dieselbe fehlende Schlüsselsicherung.
+
+**Neue Fassungen.** In der App lässt sich einschalten, dass sie am eigenen Brunnen nach einer neueren Fassung sieht. Von Haus aus ist das aus.
 
 **Handy verloren?** Sag dem Betreiber deines Brunnens Bescheid. Er kann das Gerät abmelden. Die App selbst kann fremde Sitzungen noch nicht beenden.
 

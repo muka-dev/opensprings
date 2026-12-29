@@ -14,7 +14,7 @@
 <p align="center">
   <img alt="Licence: AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-12779A">
   <img alt="Status: early test version" src="https://img.shields.io/badge/status-early%20test%20version-F2994A">
-  <img alt="Android app 0.4.0" src="https://img.shields.io/badge/Android%20app-0.4.0-12779A">
+  <img alt="Android app 0.5.0" src="https://img.shields.io/badge/Android%20app-0.5.0-12779A">
   <img alt="Built on Matrix" src="https://img.shields.io/badge/built%20on-Matrix-0B2F45">
 </p>
 
@@ -47,7 +47,7 @@ We do not promise reach or income. A spring is smaller than a profile, and that 
 
 ## What works today
 
-Version 0.4.0, December 2026.
+Version 0.5.0, December 2026. Version 0.4.0 runs on a real phone. What 0.5.0 adds (updates from inside the app, the stacked widget, reconnecting after a restart) has passed its tests but has not been checked on a device yet.
 
 | | |
 |---|---|
@@ -56,6 +56,7 @@ Version 0.4.0, December 2026.
 | **Read and write** | end-to-end encrypted, text only |
 | **Notifications without Google** | the app holds its own connection, no Firebase, no Play Services |
 | **Home screen widget** | the latest messages, and a "quiet until tomorrow" switch |
+| **Updates without a store** | if you switch it on, the app asks its own spring for a newer version and installs it. Off by default |
 | **Looks** | Material 3, light and dark, system colours on Android 12 and later |
 | **On the device** | encrypted database, key in the Android Keystore, password never stored |
 | **Server** | one test spring is running: Synapse and Element behind Caddy, sign-up closed, no federation |
@@ -72,7 +73,6 @@ We would rather you hear it from us.
 - **The operator sees metadata**: who is in which room, when, and the names of rooms. That is how Matrix works.
 - **No key backup.** Sign out or reinstall, and older messages can no longer be read on that device.
 - **No pictures, no creating rooms in the app, no iOS.** Rooms are created in the web interface for now.
-- **No update notice.** The app does not tell you when a newer version exists.
 - **Not in any app store.** You build it yourself, or you get a signed file from the operator of your spring.
 - **Not audited.** The threat model was written by the people who wrote the code. Nobody independent has checked it.
 - **No one-command server package in this repository yet.** The docs describe the running test setup. The package follows.

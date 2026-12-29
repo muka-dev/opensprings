@@ -2,9 +2,9 @@
 
 Kurz gesagt: OpenSprings verschlüsselt, was du schreibst, auf dem Weg und auf dem Server. Es schützt dich heute **noch nicht** vor einem Betreiber, der es darauf anlegt. Wer einen Brunnen nutzt, vertraut im Moment der Person, die ihn betreibt.
 
-Diese Seite erklärt das ohne Fachwörter. Die vollständige Tabelle mit allen 17 Punkten steht im [Bedrohungsmodell](../app/docs/bedrohungsmodell.md).
+Diese Seite erklärt das ohne Fachwörter. Die vollständige Tabelle steht im [Bedrohungsmodell](../app/docs/bedrohungsmodell.md).
 
-Stand: Fassung 0.4.0, Dezember 2026. Geschrieben von denen, die auch den Code geschrieben haben. Eine unabhängige Prüfung gab es nicht.
+Stand: Fassung 0.5.0, Dezember 2026. Geschrieben von denen, die auch den Code geschrieben haben. Eine unabhängige Prüfung gab es nicht.
 
 ## Was geschützt ist
 
@@ -45,9 +45,13 @@ Auf dem Testbrunnen sind neue Räume verschlüsselt. Auf einem anderen Brunnen m
 
 Android nimmt Aktualisierungen nur an, wenn sie mit demselben Schlüssel signiert sind. Bei der allerersten Installation gibt es diesen Vergleich nicht. Ein veröffentlichter Fingerabdruck des Schlüssels fehlt noch.
 
-### Keine Schlüsselsicherung, kein Hinweis auf neue Fassungen
+### Automatische Aktualisierung heißt Vertrauen in zwei Dinge
 
-Nach Abmelden oder Neuinstallation sind ältere Nachrichten auf dem Gerät nicht mehr lesbar. Und wer die App per Datei installiert hat, erfährt nicht von selbst, dass es eine neuere gibt.
+Die App kann neue Fassungen vom eigenen Brunnen holen. Wer das auf „automatisch“ stellt, erlaubt Android ab Version 12, sie ohne Nachfrage zu installieren. Wer den Signierschlüssel **und** den Brunnen in der Hand hat, könnte so Code verteilen. Darum ist der Schalter von Haus aus aus.
+
+### Keine Schlüsselsicherung
+
+Nach Abmelden oder Neuinstallation sind ältere Nachrichten auf dem Gerät nicht mehr lesbar.
 
 ### Beim Bauen werden Abhängigkeiten nicht gegen Prüfsummen geprüft
 
@@ -58,8 +62,7 @@ Eine manipulierte Bibliothek würde der Bau heute nicht bemerken.
 1. Geräte gegenseitig prüfen.
 2. Prüfsummen für Abhängigkeiten, Fingerabdruck des Signierschlüssels auf der Download-Seite.
 3. Anzeige „verschlüsselt“ je Raum.
-4. Hinweis auf eine neue Fassung.
-5. Sperre der App und Schutz vor Bildschirmfotos als Einstellung.
+4. Sperre der App und Schutz vor Bildschirmfotos als Einstellung.
 
 Der Stand dazu steht im [Fahrplan](fahrplan.md).
 

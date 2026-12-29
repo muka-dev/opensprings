@@ -44,7 +44,7 @@ Wer keinen Brunnen will, hat nichts falsch gemacht.
 
 ## Was heute geht
 
-Fassung 0.4.0, Dezember 2026.
+Fassung 0.5.0, Dezember 2026. Fassung 0.4.0 läuft auf einem echten Handy. Was 0.5.0 dazubringt (Aktualisierung aus der App heraus, gestapeltes Widget, Wiederverbinden nach dem Neustart), hat die Tests bestanden, ist aber noch auf keinem Gerät geprüft.
 
 | | |
 |---|---|
@@ -53,6 +53,7 @@ Fassung 0.4.0, Dezember 2026.
 | **Lesen und schreiben** | Ende-zu-Ende-verschlüsselt, nur Text |
 | **Mitteilungen ohne Google** | die App hält ihre eigene Verbindung, kein Firebase, keine Play-Dienste |
 | **Widget** | die neuesten Nachrichten auf dem Startbildschirm, dazu der Schalter „Ruhe bis morgen“ |
+| **Aktualisierung ohne Store** | wer es einschaltet, lässt die App am eigenen Brunnen nach einer neueren Fassung sehen und sie installieren. Von Haus aus ist das aus |
 | **Aussehen** | Material 3, hell und dunkel, ab Android 12 in den Farben des Systems |
 | **Auf dem Gerät** | verschlüsselte Datenbank, Schlüssel im Android Keystore, das Passwort wird nie gespeichert |
 | **Server** | ein Testbrunnen läuft: Synapse und Element hinter Caddy, keine Selbstanmeldung, kein Verbund mit anderen Servern |
@@ -69,7 +70,6 @@ Das sollst du von uns hören und nicht erst später merken.
 - **Der Betreiber sieht Metadaten**: wer in welchem Raum ist, wann geschrieben wird, wie die Räume heißen. So ist Matrix gebaut.
 - **Keine Schlüsselsicherung.** Nach Abmelden oder Neuinstallation sind ältere Nachrichten auf diesem Gerät nicht mehr lesbar.
 - **Keine Bilder, kein Anlegen von Räumen in der App, kein iOS.** Räume legt man vorerst in der Weboberfläche an.
-- **Kein Hinweis auf neue Fassungen.** Die App meldet nicht, wenn es eine neuere gibt.
 - **In keinem App-Laden.** Man baut die App selbst oder bekommt eine signierte Datei vom Betreiber des eigenen Brunnens.
 - **Nicht unabhängig geprüft.** Das Bedrohungsmodell haben die geschrieben, die auch den Code geschrieben haben.
 - **Noch kein Server-Paket in diesem Repository**, das mit einem Befehl startet. Die Anleitung beschreibt den laufenden Testbrunnen. Das Paket folgt.

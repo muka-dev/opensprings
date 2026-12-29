@@ -4,7 +4,7 @@ Was als Nächstes kommt, in der Reihenfolge, in der wir es für richtig halten. 
 
 ## Stand heute
 
-Fassung 0.4.0 der App läuft auf einem Gerät gegen den Testbrunnen. Anmelden, beitreten, verschlüsselt lesen und schreiben, Mitteilungen ohne Google, Widget, Einladung per Link und QR-Code.
+Fassung 0.4.0 der App läuft auf einem Gerät gegen den Testbrunnen: anmelden, beitreten, verschlüsselt lesen und schreiben, Mitteilungen ohne Google, Widget, Einladung per Link und QR-Code. Fassung 0.5.0 ist gebaut und getestet, der Probelauf auf einem Gerät steht aus.
 
 ## Als Nächstes
 
@@ -17,9 +17,9 @@ Fassung 0.4.0 der App läuft auf einem Gerät gegen den Testbrunnen. Anmelden, b
 
 **App**
 
-- [ ] Hinweis auf eine neue Fassung, auf Wunsch mit Aktualisierung aus der App heraus.
-- [ ] Widget mit gestapelten Nachrichten.
-- [ ] Lizenzen der verwendeten Bibliotheken in der App.
+- [x] Aktualisierung aus der App heraus, als Schalter (0.5.0).
+- [x] Widget mit gestapelten Nachrichten (0.5.0).
+- [x] Lizenzen der verwendeten Bibliotheken in der App (0.5.0).
 - [ ] Schlüsselsicherung, damit der Verlauf ein Abmelden übersteht.
 - [ ] Räume in der App anlegen, Bilder schicken.
 - [ ] Englische Oberfläche.
