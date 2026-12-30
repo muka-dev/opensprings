@@ -1,0 +1,41 @@
+# Ein Brunnen: Matrix-Server, Weboberfläche und Tür mit automatischem Zertifikat.
+# Start:  cp .env.example .env  (ausfüllen)  &&  docker compose up -d
+name: brunnen
+
+services:
+  caddy:
+    image: caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 # 2.11.9
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      BRUNNEN_ADRESSE: ${BRUNNEN_ADRESSE:?Bitte zuerst .env.example nach .env kopieren und ausfuellen}
+      BRUNNEN_NAME: ${BRUNNEN_NAME:-Brunnen}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./einladen:/srv/einladen:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  synapse:
+    image: matrixdotorg/synapse@sha256:51cd87504ab4e6816d5587f2c75f5a3f7da3af348fa74feaf5003c01906e0d2e # 1.167.1
+    restart: unless-stopped
+    mem_limit: 768m
+    entrypoint: ["/bin/sh", "/huelle/synapse-start.sh"]
+    environment:
+      SYNAPSE_SERVER_NAME: ${BRUNNEN_ADRESSE:-}
+      SYNAPSE_REPORT_STATS: "no"
+      BRUNNEN_SUCHE_ALLE: ${BRUNNEN_SUCHE_ALLE:-false}
+    volumes:
+      - synapse-data:/data
+      - ./synapse-start.sh:/huelle/synapse-start.sh:ro
+      - ./log.config:/huelle/log.config:ro
+
+  element:
+    image: vectorim/element-web@sha256:12705b22eedb9345ea42b882e6296730b4c335e4dc02b7831ca2abeb79a9b99f # 1.12.38
+    restart: unless-stopped
+    mem_limit: 128m
+
+volumes:
+  synapse-data:
+  caddy-data:
+  caddy-config:

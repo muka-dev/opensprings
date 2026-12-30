@@ -26,9 +26,9 @@ Fassung 0.4.0 der App läuft auf einem Gerät gegen den Testbrunnen: anmelden, b
 
 **Brunnen**
 
-- [ ] Server-Paket in diesem Repository: ein Ordner, ein Befehl.
-- [ ] Einladungsseite in dieses Repository holen.
-- [ ] Anleitung für Sicherung und Wiederherstellung.
+- [x] [Server-Paket](../brunnen/README.md): ein Ordner, ein Befehl. Probe auf einem echten Server steht aus.
+- [x] Einladungsseite in diesem Repository.
+- [x] Sicherung und Wiederherstellung, als Skript mit Anleitung.
 - [ ] Trennung mehrerer Gemeinschaften auf einem Server.
 
 ## Später, und noch offen
