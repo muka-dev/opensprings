@@ -1,0 +1,65 @@
+# Die Tür des Brunnens. Das Zertifikat holt Caddy selbst.
+{$BRUNNEN_ADRESSE} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# Kein Verbund, keine Verwaltung von außen
+	@gesperrt path /_matrix/federation/* /_matrix/key/* /_synapse/*
+	handle @gesperrt {
+		respond "Not found" 404
+	}
+
+	handle /_matrix/* {
+		request_body {
+			max_size 50MB
+		}
+		reverse_proxy synapse:8008
+	}
+
+	# Einstellungen der Weboberfläche: nur dieser Brunnen, keine fremden Server
+	handle /config.json {
+		header Content-Type application/json
+		header Cache-Control no-cache
+		respond <<JSON
+			{
+			  "default_server_config": {
+			    "m.homeserver": { "base_url": "https://{$BRUNNEN_ADRESSE}", "server_name": "{$BRUNNEN_ADRESSE}" }
+			  },
+			  "disable_custom_urls": true,
+			  "disable_guests": true,
+			  "brand": "{$BRUNNEN_NAME}",
+			  "default_country_code": "DE",
+			  "show_labs_settings": false,
+			  "integrations_ui_url": null,
+			  "integrations_rest_url": null,
+			  "element_call": { "disable": true },
+			  "setting_defaults": { "UIFeature.voip": false, "UIFeature.widgets": false }
+			}
+			JSON 200
+	}
+
+	# Einladungsseite. opensprings.apk ist optional: fehlt die Datei, bietet die Seite sie nicht an.
+	@einladen path /einladen /einladen.js /qrcode.js /opensprings.apk
+	handle @einladen {
+		root * /srv/einladen
+		rewrite /einladen /einladen.html
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		header Cache-Control no-cache
+		@apk path /opensprings.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		file_server
+	}
+
+	handle {
+		# Element liefert nur Dateien: keine IP-Adressen in dessen Protokoll
+		reverse_proxy element:80 {
+			header_up -X-Forwarded-For
+		}
+	}
+}

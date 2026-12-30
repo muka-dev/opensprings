@@ -150,10 +150,10 @@ Das sollst du von uns hören und nicht erst später merken.
 | Gut zu wissen | **Nicht unabhängig geprüft** | Das Bedrohungsmodell haben die geschrieben, die auch den Code geschrieben haben. |
 | Fehlt noch | **Keine Bilder, kein Anlegen von Räumen in der App, kein iOS** | Räume legt man vorerst in der Weboberfläche an. |
 | Fehlt noch | **In keinem App-Laden** | Man baut die App selbst oder bekommt eine signierte Datei vom Betreiber des eigenen Brunnens. |
-| Fehlt noch | **Kein Server-Paket, das mit einem Befehl startet** | Die Anleitung beschreibt den laufenden Testbrunnen. Das Paket folgt. |
+| Neu | **Server-Paket in [`brunnen/`](brunnen/README.md)** | Eine Datei ausfüllen, ein Befehl. Auf einem echten Server noch nicht geprüft. |
 | Fehlt noch | **Oberfläche nur auf Deutsch** | Englisch steht als Erstes auf der Liste. |
 
-„OpenSprings“ ist ein Arbeitsname, die Markenprüfung steht noch aus. Alles im Einzelnen: [Sicherheit und Grenzen](docs/sicherheit.md).
+„OpenSprings“ ist ein Arbeitsname, die Markenprüfung steht noch aus ([Name und Logo](MARKE.md)). Alles im Einzelnen: [Sicherheit und Grenzen](docs/sicherheit.md).
 
 ### Wer was lesen kann
 
@@ -205,7 +205,7 @@ Die Datei liegt danach in `androidApp/build/outputs/apk/debug/`. Signieren, Test
 <summary><b>Du willst einen Brunnen betreiben</b></summary>
 <br>
 
-Lies [Brunnen aufsetzen](docs/brunnen-aufsetzen.md). Heute heißt das: Docker, eine eigene Adresse und ein bis zwei Stunden an der Kommandozeile. Ein Hosting, das man einfach bucht, gibt es noch nicht.
+Nimm das Paket in [`brunnen/`](brunnen/README.md): Repository holen, Adresse und Namen eintragen, `docker compose up -d`. Du brauchst einen Server mit Docker und eine eigene Adresse. Ein Hosting, das man einfach bucht, gibt es noch nicht.
 
 </details>
 
@@ -239,10 +239,10 @@ timeline
     section Fertig
         0.1 bis 0.4 : Anmelden, beitreten, lesen, schreiben : Mitteilungen ohne Google : Widget, Einladung per QR-Code
         0.5 : Aktualisierung aus der App : Gestapeltes Widget : Lizenzen in der App
+        Brunnen : Server-Paket, ein Ordner, ein Befehl : Sichern und Zurückspielen als Skript
     section Als Nächstes
         Vertrauen : Geräte prüfen : Anzeigen, ob ein Raum verschlüsselt ist : Prüfsummen für Abhängigkeiten
         App : Schlüsselsicherung : Räume anlegen, Bilder schicken : Englische Oberfläche
-        Brunnen : Server-Paket, ein Ordner, ein Befehl : Anleitung für Sicherung und Wiederherstellung
     section Später
         Offene Fragen : iOS : Brunnen, die miteinander reden : Unabhängige Prüfung
 ```

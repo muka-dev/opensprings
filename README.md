@@ -148,10 +148,10 @@ We would rather you hear it from us.
 | Good to know | **Not audited** | The threat model was written by the people who wrote the code. Nobody independent has checked it. |
 | Missing feature | **No pictures, no creating rooms in the app, no iOS** | Rooms are created in the web interface for now. |
 | Missing feature | **Not in any app store** | You build it yourself, or you get a signed file from the operator of your spring. |
-| Missing feature | **No one-command server package here yet** | The docs describe the running test setup. The package follows. |
+| New | **Server package in [`brunnen/`](brunnen/README.md)** (guide in German) | Fill in one file, run one command. Not yet tried on a real server. |
 | Missing feature | **German interface only** | English comes first on the list. |
 
-The name OpenSprings is a working name; a trademark check is still pending. Everything in detail: [Security and limits](docs/sicherheit.md).
+The name OpenSprings is a working name; a trademark check is still pending ([name and logo](MARKE.md)). Everything in detail: [Security and limits](docs/sicherheit.md).
 
 ### Who can read what
 
@@ -203,7 +203,7 @@ The file lands in `androidApp/build/outputs/apk/debug/`. Signing, tests and the 
 <summary><b>You want to run a spring</b></summary>
 <br>
 
-Read [Run a spring](docs/brunnen-aufsetzen.md). Today that means Docker, a domain and an hour or two on the command line. Hosting you can simply book does not exist yet.
+Use the package in [`brunnen/`](brunnen/README.md) (guide in German): clone, fill in address and name, `docker compose up -d`. You need a server with Docker and a domain. Hosting you can simply book does not exist yet.
 
 </details>
 
@@ -237,10 +237,10 @@ timeline
     section Done
         0.1 to 0.4 : Sign in, join, read, write : Notifications without Google : Widget, invitation by QR code
         0.5 : Updates from inside the app : Stacked widget : Licences in the app
+        Spring : Server package, one folder, one command : Backup and restore scripts
     section Next
         Trust : Verify devices : Show whether a room is encrypted : Checksums for dependencies
         App : Key backup : Create rooms, send pictures : English interface
-        Spring : Server package, one folder, one command : Backup and restore guide
     section Later
         Open questions : iOS : Springs that talk to each other : Independent audit
 ```

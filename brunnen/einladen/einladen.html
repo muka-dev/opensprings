@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Einladung · OpenSprings</title>
+<style>
+  :root { --night:#2B2D6E; --water:#12779A; --light:#3FB4D6; --dawn:#F2994A; --cream:#FFFBF4; --mist:#5A5C88; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.5 system-ui, sans-serif; color:var(--night); background:var(--cream); }
+  header { background:linear-gradient(180deg, var(--night), var(--water) 72%, #F9B45C); color:#fff; text-align:center;
+           padding:36px 20px 48px; border-radius:0 0 36px 36px; }
+  header svg { width:88px; height:88px; filter:drop-shadow(0 6px 10px rgba(0,0,0,.3)); }
+  h1 { margin:10px 0 2px; font-size:26px; }
+  header p { margin:0; opacity:.92; overflow-wrap:anywhere; }
+  main { max-width:520px; margin:0 auto; padding:20px; }
+  section { background:#fff; border-radius:20px; padding:16px 18px; margin-bottom:14px; box-shadow:0 3px 12px rgba(43,45,110,.14); }
+  h2 { margin:0 0 6px; font-size:18px; }
+  section p { margin:0 0 10px; color:var(--mist); }
+  a.btn { display:block; text-align:center; text-decoration:none; font-weight:600; color:#fff; padding:13px 20px; margin-top:8px;
+          border-radius:26px; background:linear-gradient(180deg, var(--light), var(--water)); border:1px solid rgba(255,255,255,.45);
+          box-shadow:0 5px 12px rgba(18,119,154,.35); }
+  a.btn.plain { background:#fff; color:var(--water); border:1px solid var(--water); box-shadow:none; }
+  a:focus-visible { outline:3px solid var(--dawn); outline-offset:2px; }
+  [hidden] { display:none; }
+  small { color:var(--mist); }
+  #qr { display:block; width:220px; max-width:100%; height:auto; margin:6px auto 10px; background:#fff; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3FB4D6"/><stop offset=".55" stop-color="#12779A"/><stop offset="1" stop-color="#2B2D6E"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="50" fill="url(#g)"/>
+    <ellipse cx="50" cy="27" rx="32" ry="21" fill="#fff" opacity=".3"/>
+    <path d="M50 17C50 17 33 38 33 48c0 12 8 18 17 18s17-6 17-18C67 38 50 17 50 17z" fill="#fff"/>
+    <path d="M24 66a30 23 0 0 0 52 0" fill="none" stroke="#F2994A" stroke-width="7" stroke-linecap="round"/>
+  </svg>
+  <h1>Du bist eingeladen</h1>
+  <p id="raum">in einen Raum auf diesem Brunnen</p>
+</header>
+<main>
+  <section id="fehler" hidden>
+    <h2>Dieser Link ist unvollständig</h2>
+    <p>Es fehlt der Raum. Bitte die Person, die dich eingeladen hat, um einen neuen Link.</p>
+  </section>
+  <div id="inhalt" hidden>
+    <section id="scan" hidden>
+      <h2>Aufs Handy holen</h2>
+      <p>Scanne den Code mit der Kamera des Geräts, auf dem die App laufen soll. Dort öffnet sich diese Einladung und bietet die passende App an.</p>
+      <svg id="qr" role="img" aria-label="QR-Code mit dem Link zu dieser Einladung"></svg>
+      <small>Der Code entsteht in deinem Browser. Er enthält nur den Link zu dieser Seite.</small>
+    </section>
+    <section id="hat">
+      <h2>Du hast die OpenSprings-App</h2>
+      <p>Dann führt dich dieser Knopf direkt in den Raum.</p>
+      <a class="btn" id="app">In OpenSprings öffnen</a>
+    </section>
+    <section id="neu">
+      <h2>Du hast noch keine App</h2>
+      <p id="hinweis"></p>
+      <div id="android" hidden>
+        <a class="btn" id="apk" href="/opensprings.apk" hidden>OpenSprings für Android herunterladen</a>
+        <p id="apkhinweis" hidden><small>Android fragt beim ersten Mal, ob dein Browser Apps installieren darf. Die App kommt direkt von diesem Brunnen, nicht aus dem Play Store.</small></p>
+        <a class="btn plain" rel="noopener noreferrer" href="https://play.google.com/store/apps/details?id=io.element.android.x">Element X im Play Store</a>
+        <a class="btn plain" rel="noopener noreferrer" href="https://f-droid.org/packages/io.element.android.x/">Element X bei F-Droid</a>
+      </div>
+      <div id="ios" hidden>
+        <a class="btn plain" rel="noopener noreferrer" href="https://apps.apple.com/app/id1631335820">Element X im App Store</a>
+      </div>
+      <a class="btn plain" id="web">Ohne App im Browser öffnen</a>
+    </section>
+    <section>
+      <h2>Du brauchst ein Konto an diesem Brunnen</h2>
+      <p>Name und Passwort bekommst du von der Person, die dich eingeladen hat. Als Server trägst du in jeder App <strong id="server"></strong> ein.</p>
+      <small>Der Raum in diesem Link bleibt in deinem Browser. Diese Seite schickt ihn nirgendwohin. <a href="https://github.com/muka-dev/opensprings" rel="noopener noreferrer">Quellcode und Lizenzen</a></small>
+    </section>
+  </div>
+  <noscript><section><h2>Bitte JavaScript erlauben</h2><p>Die Seite liest den Raum aus dem Link. Das geht nur mit JavaScript.</p></section></noscript>
+</main>
+<script src="/qrcode.js"></script>
+<script src="/einladen.js"></script>
+</body>
+</html>
