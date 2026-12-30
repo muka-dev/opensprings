@@ -8,17 +8,20 @@ const PORT = +process.env.PORT || 8787;
 const FANOUT = 3;                                        // höchstens drei Abnehmer je Träger
 const ROOM_KEY = process.env.ROOM_KEY || '';             // Raumcode im Link, leer = offen
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || ''; // Adresse der Oberfläche, z. B. https://name.github.io, leer = jede
+const MOD_KEY = process.env.MOD_KEY || '';             // Schlüssel für die Moderation, leer = keine
+const EMOJIS = ['❤️', '😂', '👏', '🔥', '👍'];          // erlaubte Reaktionen
 const BOT_MS = +process.env.BOT_MS || 0;                 // >0: der Server schreibt selbst alle so viele Millisekunden
 const WEB = path.join(__dirname, '..', 'docs', 'live');  // die Oberfläche, dieselben Dateien wie auf GitHub Pages
 const MAX_TRIES = 3, ATTACH_TIMEOUT = 8000, MIN_GAP_MS = 400, MAX_TEXT = 300;
+const MIN_IMG_GAP_MS = 10000, MAX_IMG = 80000, MAX_SIDE = 1600, KEEP_IMG = 30;   // Bilder: Abstand, Zeichen, Kantenlänge, Anzahl im Speicher
 
 const SECRET = crypto.randomBytes(32);
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 const PUB = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
 
 const b64u = b => Buffer.from(b).toString('base64url');
-function makeToken(name) {
-  const body = b64u(JSON.stringify({ sub: crypto.randomUUID().slice(0, 8), name, exp: Date.now() + 10 * 60 * 1000 }));
+function makeToken(name, mod) {
+  const body = b64u(JSON.stringify({ sub: crypto.randomUUID().slice(0, 8), name, mod, exp: Date.now() + 10 * 60 * 1000 }));
   return body + '.' + b64u(crypto.createHmac('sha256', SECRET).update(body).digest());
 }
 function readToken(tok) {
@@ -39,6 +42,10 @@ const handover = [];         // Millisekunden vom Beitritt bis zur Übergabe
 const counts = { attempts: 0, failed: 0, lost: 0 };
 const attempts = [];         // je Versuch: wer mit wem, Ergebnis, Art der Verbindung
 const gone = [];             // Kurzbericht der Zuschauer, die wieder gegangen sind
+const pictures = [];         // die letzten Nachrichten mit Bild, ältere Bilder fliegen aus dem Speicher
+const meta = new Map();      // seq -> wer geschrieben hat, Reaktionen, gelöscht
+const muted = new Set();     // gesperrte Gäste (Kennung und IP-Adresse), nur bis zum Neustart
+let news = { reacted: new Set(), deleted: [], shown: [] };   // geht mit dem nächsten Takt raus
 
 function send(c, obj, kind) {
   if (c.ws.readyState !== 1) return;
@@ -62,9 +69,9 @@ function toServer(c) {                   // zurück auf die Leitung zum Server
   if (p) p.kids.delete(c.id);
   c.parent = null; c.fed = 'server'; c.tries = 0; c.nextTry = Date.now() + 1000;
 }
-function endAttempt(c, ok, pair) {
+function endAttempt(c, ok, pair, diag) {
   const p = clients.get(c.pending);
-  attempts.push({ ok: !!(ok && live(p)), kind: c.dev.mobile ? 'Handy' : 'Rechner', net: c.dev.net, geber: p ? (p.dev.mobile ? 'Handy' : 'Rechner') : '?', pair: pair || '', ms: Date.now() - c.tryStart });
+  attempts.push({ ok: !!(ok && live(p)), kind: c.dev.mobile ? 'Handy' : 'Rechner', net: c.dev.net, geber: p ? (p.dev.mobile ? 'Handy' : 'Rechner') : '?', pair: pair || '', diag: ok ? '' : (diag || ''), ms: Date.now() - c.tryStart });
   if (attempts.length > 5000) attempts.shift();
   if (p) p.reserved = Math.max(0, p.reserved - 1);
   clearTimeout(c.timer); c.pending = null;
@@ -90,25 +97,68 @@ function plan() {
 }
 setInterval(plan, 500);
 // Der Takt geht an alle. So fällt jedem Gerät auf, wenn ihm beim Wechsel der Versorgung etwas entgangen ist.
-setInterval(() => { for (const c of clients.values()) send(c, { t: 'takt', seq }, 'takt'); }, 1000);
+// Reaktionen und Löschungen reisen mit dem Takt, immer direkt vom Server, nie über andere Geräte.
+setInterval(() => {
+  const m = { t: 'takt', seq };
+  if (news.reacted.size) m.r = Object.fromEntries([...news.reacted].filter(s => meta.has(s)).map(s => [s, counted(meta.get(s))]));
+  if (news.deleted.length) m.d = news.deleted;
+  if (news.shown.length) m.ok = news.shown;
+  news = { reacted: new Set(), deleted: [], shown: [] };
+  for (const c of clients.values()) send(c, m, 'takt');
+}, 1000);
+const counted = m => Object.fromEntries(EMOJIS.filter(e => m.react[e]).map(e => [e, m.react[e].size]));
+const isMuted = c => muted.has(c.id) || muted.has(c.ip);
 
-function say(c, text) {
-  const now = Date.now();
-  text = String(text || '').slice(0, MAX_TEXT).trim();
-  if (!text || now - c.lastSay < MIN_GAP_MS) return;
-  c.lastSay = now;
-  publish(c.name, text);
+// Nur JPEG-Standbilder in vernünftiger Größe. Die Abmessungen stehen im Kopf der Datei.
+function goodImage(s) {
+  if (typeof s !== 'string' || s.length > MAX_IMG || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s)) return false;
+  const b = Buffer.from(s.slice(23), 'base64');
+  if (b[0] !== 0xFF || b[1] !== 0xD8) return false;
+  for (let i = 2; i + 9 < b.length && b[i] === 0xFF; i += 2 + b.readUInt16BE(i + 2))
+    if (b[i + 1] >= 0xC0 && b[i + 1] <= 0xC3) return b.readUInt16BE(i + 5) <= MAX_SIDE && b.readUInt16BE(i + 7) <= MAX_SIDE;
+  return false;
 }
-function publish(from, text) {
+function say(c, text, img) {
+  const now = Date.now();
+  text = [...String(text || '')].slice(0, MAX_TEXT).join('').trim();   // zählt Zeichen, ein Emoji wird nicht zerschnitten
+  if ((!text && !img) || now - c.lastSay < MIN_GAP_MS || isMuted(c)) return;
+  if (img) {
+    if (!goodImage(img)) return send(c, { t: 'nein', why: 'Dieses Bild geht nicht.' });
+    if (now - c.lastImg < MIN_IMG_GAP_MS) return send(c, { t: 'nein', why: 'Nur ein Bild alle 10 Sekunden.' });
+    c.lastImg = now;
+  }
+  c.lastSay = now;
+  publish(c.name, text, c, img);
+}
+function publish(from, text, by, img) {
   const now = Date.now();
   const m = { t: 'msg', seq: ++seq, from, text, ts: now };
-  m.sig = crypto.sign(null, Buffer.from(`${m.seq}|${m.from}|${m.ts}|${m.text}`), privateKey).toString('base64');
-  history.push(m); if (history.length > 2000) history.shift();
+  if (img) m.img = img;
+  m.sig = crypto.sign(null, Buffer.from(`${m.seq}|${m.from}|${m.ts}|${m.text.length}|${m.text}${m.img || ''}`), privateKey).toString('base64');
+  history.push(m); if (history.length > 2000) meta.delete(history.shift().seq);
+  meta.set(m.seq, { id: by && by.id, ip: by && by.ip, react: {}, gone: false, img: !!img });
+  if (img) pictures.push(m);
+  if (pictures.length > KEEP_IMG) { const old = pictures.shift(); delete old.img; if (meta.has(old.seq)) meta.get(old.seq).gone = true; }
   const len = JSON.stringify(m).length;
   for (const k of clients.values()) { bytes.baseline += len; if (k.fed === 'server') send(k, m, 'feed'); }
 }
 
 if (BOT_MS) { let n = 0; setInterval(() => { if (clients.size) publish('Uhr', 'Tick ' + (++n)); }, BOT_MS); }
+
+function react(c, seq, e) {
+  const m = meta.get(seq);
+  if (!m || m.gone || !EMOJIS.includes(e) || isMuted(c)) return;
+  const who = m.react[e] || (m.react[e] = new Set());
+  if (who.has(c.id)) return;                   // je Gast, Nachricht und Zeichen einmal
+  who.add(c.id); news.reacted.add(seq);
+}
+function moderate(c, t, seq) {
+  const m = meta.get(seq);
+  if (!c.mod || !m) return;
+  if (t === 'mute') { if (m.id) muted.add(m.id); if (m.ip) muted.add(m.ip); }
+  if (t === 'show') { if (m.img && !m.gone) news.shown.push(seq); return; }   // Bild für die Einblendung freigeben
+  if (!m.deleted) { m.gone = m.deleted = true; news.deleted.push(seq); }
+}
 
 function stats() {
   const depth = c => { let d = 0; for (let p = clients.get(c.parent); p && d < 64; p = clients.get(p.parent)) d++; return d; };
@@ -129,13 +179,15 @@ const server = http.createServer((req, res) => {
     if (ROOM_KEY && u.searchParams.get('k') !== ROOM_KEY) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Raumcode fehlt oder ist falsch.'); }
     if (u.pathname === '/token') {
       const name = (u.searchParams.get('name') || 'gast').replace(/[^\p{L}\p{N}_. -]/gu, '').slice(0, 24) || 'gast';
-      return json({ token: makeToken(name) });
+      const mod = u.searchParams.get('mod');
+      if (mod !== null && (!MOD_KEY || mod !== MOD_KEY)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Moderationsschlüssel ist falsch oder nicht eingerichtet.'); }
+      return json({ token: makeToken(name, mod !== null) });
     }
     if (u.pathname === '/stats') return json(stats());
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(bericht());
   }
-  const file = u.pathname === '/' ? 'index.html' : u.pathname === '/config.js' ? 'config.js' : null;
+  const file = u.pathname === '/' ? 'index.html' : ['/config.js', '/qr.js'].includes(u.pathname) ? u.pathname.slice(1) : null;
   if (!file) { res.writeHead(404); return res.end('nicht gefunden'); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] });
   fs.createReadStream(path.join(WEB, file)).pipe(res);
@@ -160,6 +212,9 @@ function bericht() {
 <p>Daten vom Server: Nachrichten ${s.bytes.feed} Bytes, Takt ${s.bytes.takt}, nachgeholt ${s.bytes.pull}, Vermittlung ${s.bytes.signal}. Ohne Kaskade wären es ${s.bytes.baseline} Bytes für Nachrichten gewesen.</p>
 <h2>Versuche nach Gerät und Netz</h2><table><tr><th>Wer an wen</th><th>gelungen</th><th>Dauer im Mittel</th></tr>
 ${Object.entries(groups).map(([k, a]) => `<tr><td>${esc(k)}</td><td>${a.filter(x => x.ok).length} von ${a.length}</td><td>${(med(a.filter(x => x.ok).map(x => x.ms)) / 1000).toFixed(1)} s</td></tr>`).join('') || '<tr><td colspan="3">noch keine</td></tr>'}</table>
+<h2>Gescheiterte Versuche</h2><table><tr><th>Wer an wen</th><th>Grund und gefundene Wege (eigene Seite | Gegenseite)</th></tr>
+${s.attempts.filter(a => !a.ok).slice(-20).map(a => `<tr><td>${esc(a.kind + ' an ' + a.geber)}</td><td>${esc(a.diag || 'ohne Angabe (Zeit abgelaufen)')}</td></tr>`).join('') || '<tr><td colspan="2">keine</td></tr>'}</table>
+<p>host = eigene Adresse, srflx = Adresse hinter dem Router (vom STUN-Dienst), v6 = IPv6. Fehlt srflx, war der STUN-Dienst nicht erreichbar oder der Browser sperrt ihn.</p>
 <h2>Art der gelungenen Verbindungen</h2><table><tr><th>eigene Seite / Gegenseite</th><th>Anzahl</th></tr>
 ${Object.entries(pairs).map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') || '<tr><td colspan="2">noch keine</td></tr>'}</table>
 <p>host = gleiches Netz, srflx oder prflx = durch den Router hindurch.</p>
@@ -167,35 +222,41 @@ ${Object.entries(pairs).map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr
 ${all.map(row).join('')}</table></div></html>`;
 }
 
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 200000 });
 server.on('upgrade', (req, sock, head) => {
   const u = new URL(req.url, 'http://x'), who = u.pathname === '/ws' && readToken(u.searchParams.get('token'));
   const from = req.headers.origin || '', own = from.replace(/^https?:\/\//, '') === req.headers.host;
   if (!who || clients.has(who.sub) || (ALLOWED_ORIGIN && from !== ALLOWED_ORIGIN && !own)) return sock.destroy();
-  wss.handleUpgrade(req, sock, head, ws => join(ws, who));
+  // Hinter einem Hoster steht die echte Adresse im Kopf der Anfrage.
+  const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || sock.remoteAddress || '').split(',')[0].trim();
+  wss.handleUpgrade(req, sock, head, ws => join(ws, who, ip));
 });
 
-function join(ws, who) {
-  const c = { id: who.sub, name: who.name, ws, carry: false, fed: 'server', parent: null, kids: new Set(), reserved: 0,
-              dev: { mobile: false, net: '' }, rep: null, tryStart: 0, root: false, tries: 0, pending: null, timer: null, nextTry: Date.now() + 1000, joined: Date.now(), handed: false, lastSay: 0 };
+function join(ws, who, ip) {
+  const c = { id: who.sub, name: who.name, mod: !!who.mod, ip, ws, carry: false, fed: 'server', parent: null, kids: new Set(), reserved: 0,
+              dev: { mobile: false, net: '' }, rep: null, tryStart: 0, root: false, tries: 0, pending: null, timer: null, nextTry: Date.now() + 1000, joined: Date.now(), handed: false, lastSay: 0, lastImg: 0 };
   clients.set(c.id, c);
-  send(c, { t: 'welcome', id: c.id, name: c.name, pub: PUB, seq, online: clients.size });
+  send(c, { t: 'welcome', id: c.id, name: c.name, mod: c.mod, emojis: EMOJIS, pub: PUB, seq, online: clients.size });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
-    if (m.t === 'hello') { c.carry = !!m.carry; c.dev = { mobile: !!(m.dev && m.dev.mobile), net: String((m.dev && m.dev.net) || '').slice(0, 12) }; }
+    if (m.t === 'hello') { c.carry = !!m.carry && !c.mod; c.dev = { mobile: !!(m.dev && m.dev.mobile), net: String((m.dev && m.dev.net) || '').slice(0, 12) }; }
     else if (m.t === 'report') c.rep = { got: m.got | 0, first: m.first | 0, top: m.top | 0, peer: m.peer | 0, pull: m.pull | 0, hidden: m.hidden | 0 };
-    else if (m.t === 'say') say(c, m.text);
+    else if (m.t === 'say') say(c, m.text, m.img);
+    else if (m.t === 'react') react(c, m.seq | 0, m.e);
+    else if (['del', 'mute', 'show'].includes(m.t)) moderate(c, m.t, m.seq | 0);
     else if (m.t === 'sig') {            // Vermittlung nur zwischen einem Paar, das der Server zusammengeführt hat
       const o = clients.get(m.to);
       if (o && (c.pending === o.id || o.pending === c.id)) send(o, { t: 'sig', from: c.id, data: m.data }, 'signal');
     }
-    else if (m.t === 'up') { if (c.pending) endAttempt(c, !!m.ok, String(m.pair || '').slice(0, 24)); }
+    else if (m.t === 'up') { if (c.pending) endAttempt(c, !!m.ok, String(m.pair || '').slice(0, 24), String(m.diag || '').slice(0, 160)); }
     else if (m.t === 'lost') {
       if (c.fed === 'mesh') { counts.lost++; toServer(c); }
     }
     else if (m.t === 'need') {
       const want = new Set((m.seqs || []).slice(0, 200));
-      for (const h of history) if (want.has(h.seq)) send(c, h, 'pull');
+      const off = [];
+      for (const h of history) if (want.has(h.seq)) { if (meta.get(h.seq).gone) off.push(h.seq); else send(c, h, 'pull'); }
+      if (off.length) send(c, { t: 'takt', seq, d: off }, 'pull');
     }
   });
   ws.on('close', () => {

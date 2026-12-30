@@ -14,7 +14,7 @@ header{background:var(--nacht);color:#fff;padding:12px 16px;font-weight:700}
 header small{display:block;font-weight:500;color:#BFC3F0;font-size:13px}
 #join{padding:20px 16px;display:flex;flex-direction:column;gap:14px}
 #join h1{font-size:20px;margin:0;color:var(--nacht)}
-input[type=text]{font:inherit;font-weight:600;padding:11px 14px;border-radius:12px;border:1.5px solid var(--linie);width:100%}
+input[type=text]{min-width:0;font:inherit;font-weight:600;padding:11px 14px;border-radius:12px;border:1.5px solid var(--linie);width:100%}
 input:focus-visible,button:focus-visible{outline:3px solid var(--licht);outline-offset:2px}
 .schalter{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1.5px solid var(--linie);border-radius:12px;padding:12px;font-size:14px}
 .schalter input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--wasser);flex:none}
@@ -27,11 +27,33 @@ button{font:inherit;font-weight:800;color:#fff;background:var(--wasser);border:0
 #status{padding:6px 16px;font-size:13px;font-weight:700;color:var(--wasser)}
 #status.server{color:#B4531A}
 form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);background:#fff}
+button.zart{background:var(--hell);color:var(--nacht);padding:8px 12px}
+header button{float:right;background:#ffffff22;padding:6px 12px;font-size:13px}
+.leiste{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.leiste button{background:var(--grund);color:var(--nacht);padding:4px 9px;font-weight:600;font-size:15px}
+.m img{display:block;max-width:100%;max-height:260px;border-radius:8px;margin-top:4px}
+body.overlay .m img:not(.frei){display:none}
+.zahlen:not(:empty){margin-top:4px;font-size:13px;color:var(--leise)}
+.m{cursor:pointer}
+#wahl{display:none;flex-wrap:wrap;gap:4px;padding:8px 12px;background:#fff;border-top:1px solid var(--linie)}
+#wahl button{background:none;padding:4px 6px;font-size:22px}
+#qr{display:none;position:fixed;inset:0;background:#23255Acc;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:20px;z-index:2}
+#qr div{background:#fff;padding:14px;border-radius:14px}
+#qr img{display:block;width:min(70vw,300px);height:auto;image-rendering:pixelated}
+/* Einblendung für OBS: nur Nachrichten, durchsichtiger Grund */
+body.overlay{background:transparent}
+body.overlay header,body.overlay #status,body.overlay #join,body.overlay form{display:none}
+body.overlay #log{justify-content:flex-end;overflow:hidden}
+body.overlay .m{font-size:20px;animation:weg 1s 30s forwards}
+body.overlay.mitqr #qr{display:flex;inset:12px 12px auto auto;background:none;padding:0}
+body.overlay.mitqr #qr img{width:150px}
+body.overlay.mitqr #qr button{display:none}
+@keyframes weg{to{opacity:0}}
 </style>
 </head>
 <body>
 <main>
-  <header><span id="titel">Live-Raum</span><small id="kopf">Verbindung wird aufgebaut</small></header>
+  <header><button id="einladen" type="button">Einladen</button><span id="titel">Live-Raum</span><small id="kopf">Verbindung wird aufgebaut</small></header>
   <div id="join">
     <h1>Wie sollen wir dich nennen?</h1>
     <input id="name" type="text" maxlength="24" placeholder="Spitzname" autocomplete="off">
@@ -41,10 +63,13 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);ba
   <div id="room">
     <div id="log" aria-live="polite"></div>
     <div id="status" class="server">Vom Server versorgt</div>
-    <form id="f"><input id="text" type="text" maxlength="300" placeholder="Nachricht schreiben" autocomplete="off"><button>Senden</button></form>
+    <div id="wahl"></div>
+    <form id="f"><button id="emo" type="button" class="zart" aria-label="Emoji einfügen">🙂</button><button id="bild" type="button" class="zart" aria-label="Bild senden">🖼️</button><input id="datei" type="file" accept="image/*" hidden><input id="text" type="text" maxlength="300" placeholder="Nachricht schreiben" autocomplete="off"><button>Senden</button></form>
   </div>
 </main>
+<div id="qr"><div id="qrbild"></div><button id="qrzu" type="button">Schließen</button></div>
 <script src="config.js"></script>
+<script src="qr.js"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -60,38 +85,79 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);ba
   const S = window.__s = { id: null, fed: 'server', got: 0, via: { server: 0, peer: 0, pull: 0 }, lat: [], bad: 0, kids: 0, first: 0 };
   let ws, me = '', key = null, top = 0, carry = false, up = null;   // up: Verbindung zum Geber
   const seen = new Set(), kids = new Map();
+  const OVERLAY = q.get('overlay') === '1', deleted = new Set(), shown = new Set(), rows = new Map();   // rows: seq -> Zeile im Protokoll
+  let emojis = [], isMod = false;
 
   $('carry').checked = q.has('carry') ? q.get('carry') === '1' : !!CFG.mittragen;
   if (q.get('name')) $('name').value = q.get('name');
   $('go').addEventListener('click', enter);
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') enter(); });
-  if (q.get('auto')) enter();
+  // Einladung als QR-Code: nur Adresse und Raumcode, nie der Moderationsschlüssel
+  const invite = () => location.origin + location.pathname + (q.get('k') ? '?k=' + encodeURIComponent(q.get('k')) : '');
+  function showQr(){ const c = qrcode(0, 'M'); c.addData(invite()); c.make(); $('qrbild').innerHTML = c.createImgTag(8, 8); $('qr').style.display = 'flex'; }
+  $('einladen').addEventListener('click', showQr);
+  $('qrzu').addEventListener('click', () => $('qr').style.display = 'none');
+  for (const e of ['😀','😂','🥹','😍','😎','🤔','😢','😮','👍','👏','🙌','🙏','💪','👋','❤️','🔥','✨','🎉','💯','👀']){
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = e;
+    b.addEventListener('click', () => { const t = $('text'); if (t.value.length + e.length <= t.maxLength) t.setRangeText(e, t.selectionStart, t.selectionEnd, 'end'); t.focus(); });
+    $('wahl').appendChild(b);
+  }
+  $('emo').addEventListener('click', () => { const w = $('wahl'); w.style.display = w.style.display === 'flex' ? 'none' : 'flex'; });
+  // Bild verkleinern und neu als JPEG speichern. Dabei fallen Standort und andere Zusatzdaten weg.
+  async function shrink(file){
+    const pic = await createImageBitmap(file, { imageOrientation: 'from-image' }), cv = document.createElement('canvas');
+    for (let side = 720; side >= 240; side = Math.round(side * .75)){
+      const f = Math.min(1, side / Math.max(pic.width, pic.height));
+      cv.width = Math.max(1, Math.round(pic.width * f)); cv.height = Math.max(1, Math.round(pic.height * f));
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(pic, 0, 0, cv.width, cv.height);
+      const url = cv.toDataURL('image/jpeg', .65);
+      if (url.length <= 60000) return url;
+    }
+    throw new Error('zu groß');
+  }
+  $('bild').addEventListener('click', () => $('datei').click());
+  $('datei').addEventListener('change', async () => {
+    const f = $('datei').files[0]; $('datei').value = '';
+    if (!f) return;
+    try { tell({ t: 'say', text: $('text').value, img: await shrink(f) }); $('text').value = ''; }
+    catch (e) { note2('Dieses Bild lässt sich nicht senden.'); }
+  });
+  function note2(text){ $('status').textContent = text; setTimeout(status, 4000); }
+  if (OVERLAY){ document.body.classList.add('overlay'); $('carry').checked = false; $('name').value = 'Overlay'; if (q.get('qr') === '1'){ document.body.classList.add('mitqr'); showQr(); } }
+  if (q.get('auto') || OVERLAY) enter();
 
   async function enter(){
     carry = $('carry').checked;
     let r;
-    try { r = await fetch(API + '/token?name=' + encodeURIComponent($('name').value || 'gast') + K); }
-    catch (e) { $('kopf').textContent = 'Der Server antwortet nicht. Schläft er, dauert der Start etwa eine Minute.'; return; }
+    const M = q.get('mod') !== null ? '&mod=' + encodeURIComponent(q.get('mod')) : '';
+    try { r = await fetch(API + '/token?name=' + encodeURIComponent($('name').value || 'gast') + K + M); }
+    catch (e) { $('kopf').textContent = 'Der Server antwortet nicht. Schläft er, dauert der Start etwa eine Minute.'; if (OVERLAY) setTimeout(enter, 5000); return; }
     if (!r.ok) { $('kopf').textContent = await r.text(); return; }
     const j = await r.json(), base = API || location.origin;
     ws = new WebSocket(base.replace(/^http/, 'ws') + '/ws?token=' + j.token);
     ws.onmessage = e => onServer(JSON.parse(e.data));
-    ws.onclose = () => { $('kopf').textContent = 'Verbindung zum Server getrennt'; };
+    ws.onclose = () => { $('kopf').textContent = 'Verbindung zum Server getrennt'; if (OVERLAY) setTimeout(() => location.reload(), 5000); };
     $('join').style.display = 'none'; $('room').style.display = 'flex'; $('text').focus();
   }
   const tell = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
 
   async function onServer(m){
     if (m.t === 'welcome'){
-      S.id = m.id; me = m.name; top = prevTop = S.first = m.seq;
+      S.id = m.id; me = m.name; isMod = !!m.mod; emojis = m.emojis || []; if (isMod) carry = false; top = prevTop = S.first = m.seq;
       try { key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(m.pub), c => c.charCodeAt(0)), { name: 'Ed25519' }, false, ['verify']); } catch (e) { key = null; }
-      $('kopf').textContent = m.online + ' im Raum, du bist ' + me;
+      $('kopf').textContent = m.online + ' im Raum, du bist ' + me + (isMod ? ' (Moderation)' : '');
       tell({ t: 'hello', carry, dev: DEV });
       setInterval(() => { check(prevTop); prevTop = top; }, 2000);   // was vor zwei Sekunden schon unterwegs war, muss jetzt da sein
       setInterval(() => tell({ t: 'report', got: S.got, first: S.first, top, peer: S.via.peer, pull: S.via.pull, hidden }), 5000);
     }
     else if (m.t === 'msg') take(m, S.fed === 'mesh' ? 'pull' : 'server');
-    else if (m.t === 'takt'){ if (m.seq > top) top = m.seq; }
+    else if (m.t === 'takt'){
+      if (m.seq > top) top = m.seq;
+      for (const [s, r] of Object.entries(m.r || {})) counts(+s, r);
+      for (const s of m.d || []){ deleted.add(s); seen.add(s); const d = rows.get(s); if (d) d.remove(); rows.delete(s); }
+      for (const s of m.ok || []){ shown.add(s); const d = rows.get(s), i = d && d.querySelector('img'); if (i){ i.classList.add('frei'); d.style.animation = 'none'; d.offsetWidth; d.style.animation = ''; } }
+    }
+    else if (m.t === 'nein') note2(m.why);
     else if (m.t === 'attach') attach(m.parent);
     else if (m.t === 'sig') signal(m.from, m.data);
   }
@@ -105,17 +171,41 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);ba
     if (seen.has(m.seq)) return;
     seen.add(m.seq);                     // sofort merken, damit doppelte Zustellung nicht doppelt zählt
     if (key){
-      const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, Uint8Array.from(atob(m.sig), c => c.charCodeAt(0)), new TextEncoder().encode(m.seq + '|' + m.from + '|' + m.ts + '|' + m.text));
+      const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, Uint8Array.from(atob(m.sig), c => c.charCodeAt(0)), new TextEncoder().encode(m.seq + '|' + m.from + '|' + m.ts + '|' + m.text.length + '|' + m.text + (m.img || '')));
       if (!ok){ S.bad++; seen.delete(m.seq); return; }
     }
     if (m.seq > top) top = m.seq;
     S.got++; S.via[via]++; S.lat.push([via, Date.now() - m.ts]);
     const s = JSON.stringify(m);
     for (const ch of kids.values()) if (ch.readyState === 'open') ch.send(s);
+    if (deleted.has(m.seq)) return;
     const d = document.createElement('div'); d.className = 'm' + (m.from === me ? ' ich' : '');
     if (m.from !== me){ const b = document.createElement('b'); b.textContent = m.from + ' '; d.appendChild(b); }
     d.appendChild(document.createTextNode(m.text));
+    if (m.img && m.img.startsWith('data:image/jpeg;base64,')){
+      const i = document.createElement('img'); i.alt = 'Bild von ' + m.from; if (shown.has(m.seq)) i.className = 'frei';
+      i.onload = () => { $('log').scrollTop = $('log').scrollHeight; }; i.src = m.img; d.appendChild(i);
+    }
+    const z = document.createElement('div'); z.className = 'zahlen'; d.appendChild(z);
+    d.addEventListener('click', () => toggleBar(d, m.seq));
+    rows.set(m.seq, d);
     const log = $('log'); log.appendChild(d); while (log.children.length > 200) log.firstChild.remove(); log.scrollTop = log.scrollHeight;
+  }
+
+  function counts(seq, r){
+    const d = rows.get(seq);
+    if (d) d.querySelector('.zahlen').textContent = Object.entries(r).map(([e, n]) => e + ' ' + n).join('  ');
+  }
+  function toggleBar(d, seq){   // Antippen einer Nachricht: reagieren, für die Moderation auch löschen und sperren
+    const old = d.querySelector('.leiste');
+    for (const l of document.querySelectorAll('.leiste')) l.remove();
+    if (old || OVERLAY) return;
+    const bar = document.createElement('div'); bar.className = 'leiste';
+    const add = (label, msg) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.addEventListener('click', ev => { ev.stopPropagation(); tell(msg); bar.remove(); }); bar.appendChild(b); };
+    for (const e of emojis) add(e, { t: 'react', seq, e });
+    if (isMod){ if (d.querySelector('img')) add('Im Stream zeigen', { t: 'show', seq }); add('Löschen', { t: 'del', seq }); add('Sperren', { t: 'mute', seq }); }
+    d.appendChild(bar);
   }
 
   function status(){
@@ -127,15 +217,20 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);ba
   // Ich hänge mich an einen Geber
   function attach(parent){
     if (up) { try { up.pc.close(); } catch (e) {} }
-    const pc = new RTCPeerConnection(ICE), ch = pc.createDataChannel('kaskade'), mine = up = { pc, parent, open: false };
-    const fail = () => { if (up !== mine) return; if (mine.open){ S.fed = 'server'; tell({ t: 'lost' }); } else tell({ t: 'up', ok: false }); up = null; try { pc.close(); } catch (e) {} status(); };
-    const timer = setTimeout(() => { if (!mine.open) fail(); }, 7000);
-    pc.onicecandidate = e => e.candidate && tell({ t: 'sig', to: parent, data: { ice: e.candidate } });
+    const pc = new RTCPeerConnection(ICE), ch = pc.createDataChannel('kaskade'), mine = up = { pc, parent, open: false, own: new Set(), far: new Set() };
+    const diag = why => why + ': ' + ([...mine.own].join(', ') || 'keine Wege') + ' | ' + ([...mine.far].join(', ') || 'keine Wege');
+    const fail = why => { if (up !== mine) return; if (mine.open){ S.fed = 'server'; tell({ t: 'lost' }); } else tell({ t: 'up', ok: false, diag: diag(why) }); up = null; try { pc.close(); } catch (e) {} status(); };
+    const timer = setTimeout(() => { if (!mine.open) fail(pc.remoteDescription ? 'keine Verbindung in 7 s' : 'keine Antwort vom Geber'); }, 7000);
+    pc.onicecandidate = e => { if (e.candidate){ note(mine.own, e.candidate.candidate); tell({ t: 'sig', to: parent, data: { ice: e.candidate } }); } };
     ch.onopen = async () => { clearTimeout(timer); mine.open = true; S.fed = 'mesh'; tell({ t: 'up', ok: true, pair: await pairType(pc) }); status(); };
     ch.onmessage = e => take(JSON.parse(e.data), 'peer');
-    ch.onclose = fail;
-    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') fail(); };
+    ch.onclose = () => fail('Kanal zu');
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') fail('Verbindung ' + pc.connectionState); };
     pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => tell({ t: 'sig', to: parent, data: { sdp: pc.localDescription } }));
+  }
+  function note(set, line){   // nur die Art des Wegs merken, keine Adresse
+    const p = String(line || '').split(' '), i = p.indexOf('typ');
+    if (i > 0) set.add(p[i + 1] + (p[4].includes(':') ? ' v6' : '') + (p[2].toLowerCase() === 'tcp' ? ' tcp' : ''));
   }
   async function pairType(pc){   // welche Art Verbindung ist es geworden?
     try { const st = await pc.getStats(); let r = '';
@@ -147,7 +242,7 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--linie);ba
   async function signal(from, data){
     if (up && up.parent === from){
       if (data.sdp) await up.pc.setRemoteDescription(data.sdp);
-      else if (data.ice) up.pc.addIceCandidate(data.ice).catch(() => {});
+      else if (data.ice){ note(up.far, data.ice.candidate); up.pc.addIceCandidate(data.ice).catch(() => {}); }
       return;
     }
     if (!carry) return;

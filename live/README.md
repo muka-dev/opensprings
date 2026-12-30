@@ -13,10 +13,23 @@ others, and the server only fills gaps. The working name of this model is "Kaska
   is not measured yet. That is what this setup is for.
 - **Viewers who carry see each other's IP address** (one giver, up to three takers). The join screen says so next to
   the switch. Whether a default of "on" is acceptable where you live is for you to check.
-- **Guests have no accounts.** There is a rate limit per guest and an optional room code, nothing more. No moderation tools yet.
+- **Guests have no accounts.** There is a rate limit per guest and an optional room code.
+  Moderation is simple: delete a message, or block its author until the server restarts. Blocking goes by IP address,
+  so it can silence others behind the same mobile carrier, and someone who changes networks gets back in.
 - **The STUN service sees IP addresses.** `config.js` names a public one. Run your own if that matters to you.
+- **Pictures cost bandwidth.** A picture is up to 60 KB per device the server feeds itself. Render's current free
+  workspace includes 5 GB of outbound traffic a month; check their pricing page.
 - **Free hosting sleeps.** On a free plan the first visitor after a pause waits about a minute.
 - The interface is German for now.
+
+## What the room can do
+
+- Text and emojis, pictures (stills only, shrunk in the browser, which also drops location data), no video.
+- Reactions: tap a message.
+- **Invite** shows a QR code with the room link.
+- **Moderation:** open the link with `&mod=YOUR-MOD-KEY`. Tap a message to delete it or block its author.
+- **OBS overlay:** add a browser source with `...&overlay=1` (messages only, transparent), plus `&qr=1` for a QR code
+  in the corner. Pictures appear there only after a moderator taps "Im Stream zeigen".
 
 ## How it works
 
@@ -48,6 +61,7 @@ Without GitHub Pages it works as well: the server delivers the same page at its 
 | `stun` | `docs/live/config.js` | STUN service, empty for the same network only |
 | `mittragen` | `docs/live/config.js` | whether "carry" is on when people join |
 | `ROOM_KEY` | host, environment | room code in the link, empty for an open room |
+| `MOD_KEY` | host, environment | moderation key, empty switches moderation off |
 | `ALLOWED_ORIGIN` | host, environment | the only page address allowed to connect, empty for any |
 | `BOT_MS` | host, environment | for tests: the server writes a message every so many milliseconds |
 
