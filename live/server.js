@@ -69,9 +69,11 @@ function toServer(c) {                   // zurück auf die Leitung zum Server
   if (p) p.kids.delete(c.id);
   c.parent = null; c.fed = 'server'; c.tries = 0; c.nextTry = Date.now() + 1000;
 }
+const label = d => (d.mobile ? 'Handy' : 'Rechner') + (d.browser ? ' ' + d.browser : '');
+const wantRoots = () => Math.max(2, Math.round(Math.sqrt(clients.size)));   // so viele Träger hängen direkt am Server
 function endAttempt(c, ok, pair, diag) {
   const p = clients.get(c.pending);
-  attempts.push({ ok: !!(ok && live(p)), kind: c.dev.mobile ? 'Handy' : 'Rechner', net: c.dev.net, geber: p ? (p.dev.mobile ? 'Handy' : 'Rechner') : '?', pair: pair || '', diag: ok ? '' : (diag || ''), ms: Date.now() - c.tryStart });
+  attempts.push({ ok: !!(ok && live(p)), kind: label(c.dev), net: c.dev.net, geber: p ? label(p.dev) : '?', pair: pair || '', diag: ok ? '' : (diag || ''), ms: Date.now() - c.tryStart });
   if (attempts.length > 5000) attempts.shift();
   if (p) p.reserved = Math.max(0, p.reserved - 1);
   clearTimeout(c.timer); c.pending = null;
@@ -84,7 +86,7 @@ function endAttempt(c, ok, pair, diag) {
   }
 }
 function plan() {
-  const now = Date.now(), want = Math.max(2, Math.round(Math.sqrt(clients.size)));
+  const now = Date.now(), want = wantRoots();
   for (const c of clients.values()) {
     if (!c.carry || c.fed !== 'server' || c.root || c.pending || c.tries >= MAX_TRIES || now < c.nextTry) continue;
     if (roots < want && c.kids.size === 0) { c.root = true; roots++; pool.push(c); continue; }
@@ -202,13 +204,17 @@ function bericht() {
   for (const a of s.attempts) if (a.ok) pairs[a.pair || 'unbekannt'] = (pairs[a.pair || 'unbekannt'] || 0) + 1;
   const all = s.tree.map(c => ({ name: c.name, dev: c.dev, rep: c.rep, fed: c.fed, kids: c.kids, da: true })).concat(s.gone.map(g => ({ ...g, da: false })));
   const row = c => { const r = c.rep || {}, want = r.top != null ? r.top - r.first : 0;
-    return `<tr><td>${esc(c.name)}</td><td>${c.dev.mobile ? 'Handy' : 'Rechner'} ${esc(c.dev.net || '')}</td><td>${c.da ? (c.fed === 'mesh' ? 'vom Chat getragen' : 'am Server') : 'gegangen'}</td><td>${c.kids || 0}</td><td>${r.got != null ? r.got + ' von ' + want : 'noch kein Bericht'}</td><td>${r.peer || 0}</td><td>${r.pull || 0}</td><td>${r.hidden || 0}</td></tr>`; };
+    return `<tr><td>${esc(c.name)}</td><td>${esc(label(c.dev) + ' ' + (c.dev.net || ''))}</td><td>${c.da ? (c.fed === 'mesh' ? 'vom Chat getragen' : 'am Server') : 'gegangen'}${c.dev.blocked ? ', Browser sperrt direkte Wege' : ''}</td><td>${c.kids || 0}</td><td>${r.got != null ? r.got + ' von ' + want : 'noch kein Bericht'}</td><td>${r.peer || 0}</td><td>${r.pull || 0}</td><td>${r.hidden || 0}</td></tr>`; };
   const ok = s.attempts.filter(a => a.ok).length;
+  // Was fehlt für den nächsten Versuch? Die ersten Träger bleiben am Server, erst das nächste Gerät verbindet sich direkt.
+  const can = [...clients.values()].filter(c => c.carry).length, need = wantRoots() + 1;
+  const hint = can < need ? `<p><b>Für einen direkten Versuch fehlt noch:</b> ${need - can} Gerät(e) mit „Mittragen“ und direktem Weg. Jetzt sind es ${can} von mindestens ${need}; Moderation, Einblendung und gesperrte Browser zählen nicht, die ersten ${need - 1} bleiben am Server.</p>` : '';
   return `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta http-equiv="refresh" content="5"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Live-Raum: Auswertung</title>
 <style>body{font:15px/1.45 system-ui,sans-serif;margin:20px;color:#2A2B4A;background:#FFF8EC}h1,h2{color:#23255A}table{border-collapse:collapse;background:#fff;margin:8px 0 20px}td,th{border:1px solid #E9DFCC;padding:5px 10px;text-align:left}th{font-size:13px;color:#6A6C8C}.wide{overflow-x:auto}</style>
 <h1>Live-Raum: Auswertung</h1>
 <p><b>${s.online}</b> im Raum, davon <b>${s.mesh}</b> vom Chat getragen und <b>${s.roots}</b> erste Träger direkt am Server. Nachrichten bisher: <b>${s.seq}</b>.</p>
 <p>Direkte Verbindungen: <b>${ok} von ${s.attempts.length}</b> Versuchen gelungen${s.attempts.length ? ' (' + Math.round(100 * ok / s.attempts.length) + ' %)' : ''}. Übergabe im Mittel nach <b>${(med(s.handover) / 1000).toFixed(1)} s</b>. Abgerissene Verbindungen: <b>${s.counts.lost}</b>.</p>
+${hint}
 <p>Daten vom Server: Nachrichten ${s.bytes.feed} Bytes, Takt ${s.bytes.takt}, nachgeholt ${s.bytes.pull}, Vermittlung ${s.bytes.signal}. Ohne Kaskade wären es ${s.bytes.baseline} Bytes für Nachrichten gewesen.</p>
 <h2>Versuche nach Gerät und Netz</h2><table><tr><th>Wer an wen</th><th>gelungen</th><th>Dauer im Mittel</th></tr>
 ${Object.entries(groups).map(([k, a]) => `<tr><td>${esc(k)}</td><td>${a.filter(x => x.ok).length} von ${a.length}</td><td>${(med(a.filter(x => x.ok).map(x => x.ms)) / 1000).toFixed(1)} s</td></tr>`).join('') || '<tr><td colspan="3">noch keine</td></tr>'}</table>
@@ -218,7 +224,7 @@ ${s.attempts.filter(a => !a.ok).slice(-20).map(a => `<tr><td>${esc(a.kind + ' an
 <h2>Art der gelungenen Verbindungen</h2><table><tr><th>eigene Seite / Gegenseite</th><th>Anzahl</th></tr>
 ${Object.entries(pairs).map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') || '<tr><td colspan="2">noch keine</td></tr>'}</table>
 <p>host = gleiches Netz, srflx oder prflx = durch den Router hindurch.</p>
-<h2>Geräte</h2><div class="wide"><table><tr><th>Name</th><th>Gerät, Netz</th><th>Stand</th><th>trägt für</th><th>Nachrichten erhalten</th><th>über den Chat</th><th>nachgeholt</th><th>im Hintergrund</th></tr>
+<h2>Geräte</h2><div class="wide"><table><tr><th>Name</th><th>Gerät, Browser, Netz</th><th>Stand</th><th>trägt für</th><th>Nachrichten erhalten</th><th>über den Chat</th><th>nachgeholt</th><th>im Hintergrund</th></tr>
 ${all.map(row).join('')}</table></div></html>`;
 }
 
@@ -239,7 +245,7 @@ function join(ws, who, ip) {
   send(c, { t: 'welcome', id: c.id, name: c.name, mod: c.mod, emojis: EMOJIS, pub: PUB, seq, online: clients.size });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
-    if (m.t === 'hello') { c.carry = !!m.carry && !c.mod; c.dev = { mobile: !!(m.dev && m.dev.mobile), net: String((m.dev && m.dev.net) || '').slice(0, 12) }; }
+    if (m.t === 'hello') { c.carry = !!m.carry && !c.mod; c.dev = { mobile: !!(m.dev && m.dev.mobile), net: String((m.dev && m.dev.net) || '').slice(0, 12), browser: String((m.dev && m.dev.browser) || '').replace(/[^\w ?]/g, '').slice(0, 16), blocked: !!(m.dev && m.dev.blocked) }; }
     else if (m.t === 'report') c.rep = { got: m.got | 0, first: m.first | 0, top: m.top | 0, peer: m.peer | 0, pull: m.pull | 0, hidden: m.hidden | 0 };
     else if (m.t === 'say') say(c, m.text, m.img);
     else if (m.t === 'react') react(c, m.seq | 0, m.e);

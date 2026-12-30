@@ -23,12 +23,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const says = async (p, text) => { await sleep(450); await p.fill('#text', text); await p.press('#text', 'Enter'); };
   const has = (p, text) => p.locator('#log .m', { hasText: text }).waitFor({ timeout: 8000 });
   try {
+    // Ein Browser, der keine Wege hergibt, wird nicht eingeplant
+    const zu = await open('auto=1&name=zu&carry=1', () => { const R = RTCPeerConnection; window.RTCPeerConnection = function () { return new R({ iceTransportPolicy: 'relay' }); }; });
+    await zu.locator('#status', { hasText: 'keine direkte Verbindung' }).waitFor({ timeout: 8000 });
+    let text = await (await fetch(URL0 + '/bericht?k=raum')).text();
+    assert.ok(text.includes('Browser sperrt direkte Wege') && text.includes('fehlt noch'), 'Sperre und fehlende Geräte stehen in der Auswertung');
     const mod = await open('auto=1&name=chef&mod=chef');
     const anna = await open('auto=1&name=anna&carry=1');
     const ben = await open('auto=1&name=ben&carry=1');
     await sleep(1500);
     // Ein Gerät ohne jeden direkten Weg: bleibt am Server, die Auswertung nennt den Grund
-    const cara = await open('auto=1&name=cara&carry=1', () => { const R = RTCPeerConnection; window.RTCPeerConnection = function () { return new R({ iceTransportPolicy: 'relay' }); }; });
+    const cara = await open('auto=1&name=cara&carry=1', () => { RTCPeerConnection.prototype.setRemoteDescription = () => new Promise(() => {}); });
     const obs = await open('overlay=1&qr=1');
     await sleep(500);
 
@@ -64,7 +69,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
     await sleep(8000);
     const bericht = await (await fetch(URL0 + '/bericht?k=raum')).text();
-    assert.ok(/keine Verbindung in 7 s: keine Wege \|/.test(bericht), 'Fehlergrund steht in der Auswertung');
+    assert.ok(/keine Antwort vom Geber: host/.test(bericht), 'Fehlergrund steht in der Auswertung');
     assert.strictEqual((await fetch(URL0 + '/token?k=raum&mod=falsch')).status, 403);
     assert.strictEqual(await cara.evaluate(() => window.__s.bad) + await ben.evaluate(() => window.__s.bad), 0);
     await mod.setViewportSize({ width: 390, height: 780 }); await anna.setViewportSize({ width: 390, height: 780 }); await anna.click('#qrzu');

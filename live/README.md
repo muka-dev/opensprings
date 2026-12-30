@@ -13,6 +13,8 @@ others, and the server only fills gaps. The working name of this model is "Kaska
   is not measured yet. That is what this setup is for.
 - **Viewers who carry see each other's IP address** (one giver, up to three takers). The join screen says so next to
   the switch. Whether a default of "on" is acceptable where you live is for you to check.
+- **Some browsers allow no direct connection** (for example Vanadium on GrapheneOS by default, or Brave with strict
+  WebRTC settings). The page notices this on joining and leaves such devices on the server.
 - **Guests have no accounts.** There is a rate limit per guest and an optional room code.
   Moderation is simple: delete a message, or block its author until the server restarts. Blocking goes by IP address,
   so it can silence others behind the same mobile carrier, and someone who changes networks gets back in.

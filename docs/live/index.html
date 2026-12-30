@@ -77,7 +77,8 @@ body.overlay.mitqr #qr button{display:none}
   const API = (q.get('server') || CFG.server || '').replace(/\/$/, '');          // leer = dieselbe Adresse wie die Seite
   const ICE = { iceServers: CFG.stun && q.get('stun') !== '0' ? [{ urls: 'stun:' + CFG.stun }] : [] };
   const K = q.get('k') ? '&k=' + encodeURIComponent(q.get('k')) : '';
-  const DEV = { mobile: /Mobi|Android|iPhone|iPad/.test(navigator.userAgent), net: (navigator.connection && (navigator.connection.type || navigator.connection.effectiveType)) || '' };
+  const UA = navigator.userAgent, BROWSER = navigator.brave ? 'Brave' : ((UA.match(/(SamsungBrowser|EdgA?|OPR|Firefox|FxiOS|CriOS|Chrome|Safari)\//) || [])[1] || '?').replace(/^EdgA?$/, 'Edge').replace('OPR', 'Opera').replace('CriOS', 'Chrome').replace('FxiOS', 'Firefox');
+  const DEV = { browser: BROWSER, mobile: /Mobi|Android|iPhone|iPad/.test(navigator.userAgent), net: (navigator.connection && (navigator.connection.type || navigator.connection.effectiveType)) || '' };
   let hidden = 0, prevTop = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) hidden++; });
   for (const [k, v] of Object.entries(CFG.farben)) document.documentElement.style.setProperty('--' + k, v);
@@ -86,7 +87,7 @@ body.overlay.mitqr #qr button{display:none}
   let ws, me = '', key = null, top = 0, carry = false, up = null;   // up: Verbindung zum Geber
   const seen = new Set(), kids = new Map();
   const OVERLAY = q.get('overlay') === '1', deleted = new Set(), shown = new Set(), rows = new Map();   // rows: seq -> Zeile im Protokoll
-  let emojis = [], isMod = false;
+  let emojis = [], isMod = false, blocked = false;
 
   $('carry').checked = q.has('carry') ? q.get('carry') === '1' : !!CFG.mittragen;
   if (q.get('name')) $('name').value = q.get('name');
@@ -146,7 +147,10 @@ body.overlay.mitqr #qr button{display:none}
       S.id = m.id; me = m.name; isMod = !!m.mod; emojis = m.emojis || []; if (isMod) carry = false; top = prevTop = S.first = m.seq;
       try { key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(m.pub), c => c.charCodeAt(0)), { name: 'Ed25519' }, false, ['verify']); } catch (e) { key = null; }
       $('kopf').textContent = m.online + ' im Raum, du bist ' + me + (isMod ? ' (Moderation)' : '');
-      tell({ t: 'hello', carry, dev: DEV });
+      blocked = carry && !(await canConnect());   // Browser gibt keinen Weg her: gar nicht erst einplanen
+      if (blocked) carry = false;
+      tell({ t: 'hello', carry, dev: Object.assign({ blocked }, DEV) });
+      status();
       setInterval(() => { check(prevTop); prevTop = top; }, 2000);   // was vor zwei Sekunden schon unterwegs war, muss jetzt da sein
       setInterval(() => tell({ t: 'report', got: S.got, first: S.first, top, peer: S.via.peer, pull: S.via.pull, hidden }), 5000);
     }
@@ -160,6 +164,19 @@ body.overlay.mitqr #qr button{display:none}
     else if (m.t === 'nein') note2(m.why);
     else if (m.t === 'attach') attach(m.parent);
     else if (m.t === 'sig') signal(m.from, m.data);
+  }
+  // Findet der Browser überhaupt einen Weg für direkte Verbindungen? Manche sperren das zum Schutz der IP-Adresse.
+  function canConnect(){
+    return new Promise(done => {
+      let pc;
+      const end = ok => { clearTimeout(timer); try { pc.close(); } catch (e) {} done(ok); };
+      const timer = setTimeout(() => end(false), 4000);
+      try {
+        pc = new RTCPeerConnection(ICE); pc.createDataChannel('probe');
+        pc.onicecandidate = e => end(!!e.candidate);
+        pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => end(false));
+      } catch (e) { end(false); }
+    });
   }
   function check(upto){        // fehlt etwas, das der Takt angekündigt hat? Dann beim Server nachholen.
     const miss = [];
@@ -211,7 +228,7 @@ body.overlay.mitqr #qr button{display:none}
   function status(){
     S.kids = [...kids.values()].filter(c => c.readyState === 'open').length;
     const st = $('status'); st.className = S.fed === 'mesh' ? '' : 'server';
-    st.textContent = (S.fed === 'mesh' ? 'Vom Chat getragen' : 'Vom Server versorgt') + (S.kids ? ' · du trägst für ' + S.kids + ' mit' : '');
+    st.textContent = (S.fed === 'mesh' ? 'Vom Chat getragen' : 'Vom Server versorgt') + (S.kids ? ' · du trägst für ' + S.kids + ' mit' : '') + (blocked ? ' · dein Browser erlaubt keine direkte Verbindung' : '');
   }
 
   // Ich hänge mich an einen Geber
