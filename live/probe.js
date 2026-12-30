@@ -19,7 +19,7 @@ const stats = async () => (await fetch(URL0 + '/stats')).json();
   const t0 = Date.now();
   for (let i = 0; i < N; i++) {   // die ersten zehn schreiben nur und tragen nicht mit
     const p = await ctx.newPage();
-    p.goto(`${URL0}/?auto=1&stun=0&name=z${i}&carry=${i >= 10 && i - 10 < N * CARRY ? 1 : 0}`).catch(() => {});
+    p.goto(`${URL0}/?auto=1&stun=0&server=${URL0}&name=z${i}&carry=${i >= 10 && i - 10 < N * CARRY ? 1 : 0}`).catch(() => {});
     pages.push(p);
     if (i % 10 === 9) await sleep(150);
   }

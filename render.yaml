@@ -13,3 +13,5 @@ services:
         sync: false
       - key: ALLOWED_ORIGIN  # where your page lives, e.g. https://yourname.github.io; leave empty to allow any
         sync: false
+      - key: MOD_KEY         # moderation key for the streamer's link; leave empty to switch moderation off
+        sync: false
